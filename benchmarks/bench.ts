@@ -302,13 +302,15 @@ async function getAllDescendantPids(
   sandbox: SandboxInstance,
   pid: number,
 ): Promise<number[]> {
-  const all: number[] = [];
-  const queue = [pid];
-  while (queue.length > 0) {
-    const current = queue.shift()!;
-    all.push(current);
-    const children = await getChildPids(sandbox, current);
-    queue.push(...children);
+  const all: number[] = [pid];
+  let currentLevel = [pid];
+  while (currentLevel.length > 0) {
+    const nextLevelResults = await Promise.all(
+      currentLevel.map((p) => getChildPids(sandbox, p)),
+    );
+    const nextLevel = nextLevelResults.flat();
+    all.push(...nextLevel);
+    currentLevel = nextLevel;
   }
   return all;
 }
@@ -324,12 +326,10 @@ async function collectDaemonMetrics(
   const daemonPids = await findDaemonPids(sandbox, session);
 
   // Also find the full process tree (daemon + Chrome children)
-  let allPids: number[] = [];
-  for (const pid of daemonPids) {
-    const descendants = await getAllDescendantPids(sandbox, pid);
-    allPids.push(...descendants);
-  }
-  allPids = [...new Set(allPids)];
+  const descendantsResults = await Promise.all(
+    daemonPids.map((pid) => getAllDescendantPids(sandbox, pid)),
+  );
+  let allPids = [...new Set(descendantsResults.flat())];
 
   // If no daemon PIDs found via pgrep, fall back to grabbing all
   // agent-browser and chrome processes for metrics
@@ -347,19 +347,21 @@ async function collectDaemonMetrics(
   const browserProcs: ProcessMetrics[] = [];
   let daemonPeakRssKb = 0;
 
-  for (const pid of allPids) {
-    const metrics = await collectProcessMetrics(sandbox, pid);
-    if (!metrics) continue;
+  await Promise.all(
+    allPids.map(async (pid) => {
+      const metrics = await collectProcessMetrics(sandbox, pid);
+      if (!metrics) return;
 
-    const isBrowser = /chrome|chromium/i.test(metrics.command);
-    if (isBrowser) {
-      browserProcs.push(metrics);
-    } else {
-      daemonProcs.push(metrics);
-      const peak = await getPeakRssKb(sandbox, pid);
-      daemonPeakRssKb = Math.max(daemonPeakRssKb, peak);
-    }
-  }
+      const isBrowser = /chrome|chromium/i.test(metrics.command);
+      if (isBrowser) {
+        browserProcs.push(metrics);
+      } else {
+        daemonProcs.push(metrics);
+        const peak = await getPeakRssKb(sandbox, pid);
+        daemonPeakRssKb = Math.max(daemonPeakRssKb, peak);
+      }
+    }),
+  );
 
   const daemonRssKb = daemonProcs.reduce((sum, p) => sum + p.rssKb, 0);
   const browserRssKb = browserProcs.reduce((sum, p) => sum + p.rssKb, 0);
