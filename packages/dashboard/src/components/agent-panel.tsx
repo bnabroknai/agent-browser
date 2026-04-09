@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useAtomValue, useSetAtom } from "jotai/react";
-import { Send, Bot, User, Loader2 } from "lucide-react";
+import { Send, Bot, User, Loader2, FileText, Search, MousePointer2, Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { execCommand, sessionArgs } from "@/lib/exec";
 import { activeSessionNameAtom } from "@/store/sessions";
@@ -34,43 +34,38 @@ export function AgentPanel() {
     }
   }, [messages]);
 
-  const handleSend = async () => {
-    if (!input.trim() || loading) return;
-
+  const executeAgentCommand = useCallback(async (command: string) => {
     const userMessage: Message = {
       role: "user",
-      content: input,
+      content: command,
       timestamp: Date.now(),
     };
 
     setMessages((prev) => [...prev, userMessage]);
-    setInput("");
     setLoading(true);
 
-    // Simple heuristic-based command parsing for now
-    // In a real scenario, this would go to an LLM.
-    const lowerInput = input.toLowerCase();
+    const lowerInput = command.toLowerCase();
     let result;
     let agentResponse = "";
 
     try {
       if (lowerInput.startsWith("go to ") || lowerInput.startsWith("open ")) {
-        const parts = input.split(" ");
+        const parts = command.split(" ");
         const url = lowerInput.startsWith("go to ") ? parts.slice(2).join(" ") : parts.slice(1).join(" ");
         agentResponse = `Navigating to ${url}...`;
         result = await execCommand(sessionArgs(sessionName, "open", url));
-      } else if (lowerInput === "snapshot" || lowerInput === "show interactive") {
+      } else if (lowerInput === "snapshot" || lowerInput === "show interactive" || lowerInput === "scan page") {
         agentResponse = "Taking a snapshot of interactive elements...";
         result = await execCommand(sessionArgs(sessionName, "snapshot", "-i"));
       } else if (lowerInput.startsWith("click ")) {
-        const ref = input.split(" ")[1];
+        const ref = command.split(" ")[1];
         agentResponse = `Clicking ${ref}...`;
         result = await execCommand(sessionArgs(sessionName, "click", ref));
       } else if (lowerInput === "screenshot") {
         agentResponse = "Taking a screenshot...";
         result = await execCommand(sessionArgs(sessionName, "screenshot"));
       } else if (lowerInput.startsWith("type ") || lowerInput.startsWith("fill ")) {
-        const parts = input.split(" ");
+        const parts = command.split(" ");
         const ref = parts[1];
         const text = parts.slice(2).join(" ");
         agentResponse = `Filling ${ref} with "${text}"...`;
@@ -82,7 +77,6 @@ export function AgentPanel() {
       if (result && !result.success) {
         agentResponse = `Error: ${result.stderr || result.stdout || "Command failed"}`;
       } else if (result && result.success && result.stdout) {
-        // Optionally show some output from the command
         try {
           const json = JSON.parse(result.stdout);
           if (json.data && typeof json.data === "string" && json.data.length < 200) {
@@ -107,10 +101,38 @@ export function AgentPanel() {
       },
     ]);
     setLoading(false);
+  }, [sessionName]);
+
+  const handleSend = async () => {
+    if (!input.trim() || loading) return;
+    const cmd = input;
+    setInput("");
+    await executeAgentCommand(cmd);
   };
+
+  const quickActions = [
+    { label: "Scan Page", icon: Search, cmd: "snapshot" },
+    { label: "Screenshot", icon: Camera, cmd: "screenshot" },
+    { label: "Find Links", icon: MousePointer2, cmd: "snapshot -i" },
+  ];
 
   return (
     <div className="flex h-full flex-col">
+      <div className="flex shrink-0 items-center gap-2 border-b bg-muted/10 p-2">
+        {quickActions.map((action) => (
+          <Button
+            key={action.label}
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1.5 px-2 text-[10px] font-medium"
+            onClick={() => executeAgentCommand(action.cmd)}
+            disabled={loading}
+          >
+            <action.icon className="size-3" />
+            {action.label}
+          </Button>
+        ))}
+      </div>
       <ScrollArea className="flex-1 p-4">
         <div className="space-y-4">
           {messages.map((m, i) => (

@@ -121,6 +121,35 @@ function normalizeUrl(input: string): string {
   return `https://${trimmed}`;
 }
 
+function getFaviconUrl(url: string): string | null {
+  try {
+    const { hostname } = new URL(url);
+    if (!hostname || hostname === "localhost" || hostname === "about:blank") return null;
+    return `https://www.google.com/s2/favicons?domain=${hostname}&sz=32`;
+  } catch {
+    return null;
+  }
+}
+
+function TabFavicon({ url }: { url: string }) {
+  const src = getFaviconUrl(url);
+  if (!src || url === "about:blank") {
+    return <Circle className="size-3 text-muted-foreground/40 fill-current" />;
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      width={12}
+      height={12}
+      className="size-3 shrink-0 rounded-sm"
+      onError={(e) => {
+        (e.target as HTMLImageElement).style.display = "none";
+      }}
+    />
+  );
+}
+
 export function Viewport() {
   const frame = useAtomValue(currentFrameAtom);
   const viewportWidth = useAtomValue(viewportWidthAtom);
@@ -418,6 +447,9 @@ export function Viewport() {
                   )}
                   onClick={() => !tab.active && dispatchSwitchTab({ port: streamPort, tabIndex: tab.index })}
                 >
+                  <div className="shrink-0">
+                    <TabFavicon url={tab.url} />
+                  </div>
                   <span className="min-w-0 flex-1 truncate font-medium">
                     {tab.title || tab.url || `Tab ${tab.index}`}
                   </span>
@@ -487,7 +519,10 @@ export function Viewport() {
                 <TooltipContent side="bottom"><p>Refresh</p></TooltipContent>
               </Tooltip>
             </TooltipProvider>
-            <div className="flex min-w-0 flex-1 items-center rounded-md bg-muted px-2.5 py-1">
+            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md bg-muted px-2.5 py-1">
+              <div className="shrink-0 opacity-70">
+                <TabFavicon url={url} />
+              </div>
               <input
                 ref={addressRef}
                 type="text"

@@ -7,6 +7,9 @@ import { useStreamSync, hasConsoleErrorsAtom, consoleLogsAtom } from "@/store/st
 import { useActivitySync } from "@/store/activity";
 import { activeExtensionsAtom } from "@/store/sessions";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { useState } from "react";
+import { PanelLeft, PanelRight } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Viewport } from "@/components/viewport";
 import { ActivityFeed } from "@/components/activity-feed";
 import { ConsolePanel } from "@/components/console-panel";
@@ -29,6 +32,8 @@ export default function DashboardPage() {
   useActivitySync();
 
   const isDesktop = useMediaQuery("(min-width: 768px)");
+  const [showSessions, setShowSessions] = useState(false);
+  const [showAgent, setShowAgent] = useState(true);
   const hasConsoleErrors = useAtomValue(hasConsoleErrorsAtom);
   const activeExtensions = useAtomValue(activeExtensionsAtom);
 
@@ -77,22 +82,57 @@ export default function DashboardPage() {
 
   if (isDesktop) {
     return (
-      <div className="flex h-screen flex-col bg-background">
+      <div className="flex h-screen flex-col bg-background overflow-hidden">
+        <div className="flex h-10 items-center justify-between border-b bg-muted/20 px-4 shrink-0">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowSessions(!showSessions)}
+              className={cn(
+                "rounded p-1 transition-colors hover:bg-muted",
+                showSessions ? "text-primary" : "text-muted-foreground"
+              )}
+              title="Toggle Sessions Sidebar"
+            >
+              <PanelLeft className="size-4" />
+            </button>
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-tight">Agent Browser</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowAgent(!showAgent)}
+              className={cn(
+                "rounded p-1 transition-colors hover:bg-muted",
+                showAgent ? "text-primary" : "text-muted-foreground"
+              )}
+              title="Toggle Agent Sidebar"
+            >
+              <PanelRight className="size-4" />
+            </button>
+          </div>
+        </div>
         <ResizablePanelGroup
           orientation="horizontal"
           className="min-h-0 flex-1"
         >
-          <ResizablePanel id="sessions" defaultSize="15%" minSize="10%" maxSize="30%">
-            <SessionTree />
-          </ResizablePanel>
-          <ResizableHandle />
-          <ResizablePanel id="viewport" defaultSize="55%" minSize="30%">
+          {showSessions && (
+            <>
+              <ResizablePanel id="sessions" defaultSize="15%" minSize="10%" maxSize="30%">
+                <SessionTree />
+              </ResizablePanel>
+              <ResizableHandle />
+            </>
+          )}
+          <ResizablePanel id="viewport" defaultSize={showAgent ? 70 : 100} minSize={30}>
             <Viewport />
           </ResizablePanel>
-          <ResizableHandle />
-          <ResizablePanel id="activity" defaultSize="30%" minSize="15%" maxSize="50%">
-            {sidePanel}
-          </ResizablePanel>
+          {showAgent && (
+            <>
+              <ResizableHandle />
+              <ResizablePanel id="activity" defaultSize="30%" minSize="15%" maxSize="50%">
+                {sidePanel}
+              </ResizablePanel>
+            </>
+          )}
         </ResizablePanelGroup>
       </div>
     );
@@ -100,6 +140,9 @@ export default function DashboardPage() {
 
   return (
     <div className="flex h-screen flex-col bg-background">
+      <div className="flex h-10 items-center justify-between border-b bg-muted/20 px-4 shrink-0 md:hidden">
+        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-tight">Agent Browser</span>
+      </div>
       <Tabs defaultValue="viewport" className="min-h-0 flex-1 flex flex-col">
         <div className="shrink-0 px-2 pt-2">
           <TabsList className="w-full">
