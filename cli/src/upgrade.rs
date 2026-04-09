@@ -5,6 +5,7 @@ use std::process::{exit, Command, Stdio};
 const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 const NPM_REGISTRY_URL: &str = "https://registry.npmjs.org/agent-browser/latest";
 
+#[derive(Debug, Clone, Copy, PartialEq)]
 enum InstallMethod {
     Npm,
     Pnpm,
@@ -13,6 +14,35 @@ enum InstallMethod {
     Homebrew,
     Cargo,
     Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum UpgradeAction {
+    AlreadyUpToDate,
+    RunCommand(InstallMethod),
+    WarnUnknownMethod,
+}
+
+fn upgrade_logic(current: &str, latest: &str, method: InstallMethod) -> UpgradeAction {
+    if !latest.is_empty() && current == latest {
+        UpgradeAction::AlreadyUpToDate
+    } else if matches!(method, InstallMethod::Unknown) {
+        UpgradeAction::WarnUnknownMethod
+    } else {
+        UpgradeAction::RunCommand(method)
+    }
+}
+
+fn method_name(method: InstallMethod) -> &'static str {
+    match method {
+        InstallMethod::Npm => "npm",
+        InstallMethod::Pnpm => "pnpm",
+        InstallMethod::Yarn => "yarn",
+        InstallMethod::Bun => "bun",
+        InstallMethod::Homebrew => "Homebrew",
+        InstallMethod::Cargo => "Cargo",
+        InstallMethod::Unknown => "",
+    }
 }
 
 async fn fetch_latest_version() -> Result<String, String> {
@@ -211,74 +241,106 @@ pub fn run_upgrade() {
         }
     };
 
-    if !latest.is_empty() && current == latest.as_str() {
-        println!(
-            "{} agent-browser is already at the latest version (v{})",
-            color::success_indicator(),
-            current
-        );
-        return;
-    }
-
     let method = detect_install_method();
 
-    let method_name = match &method {
-        InstallMethod::Npm => "npm",
-        InstallMethod::Pnpm => "pnpm",
-        InstallMethod::Yarn => "yarn",
-        InstallMethod::Bun => "bun",
-        InstallMethod::Homebrew => "Homebrew",
-        InstallMethod::Cargo => "Cargo",
-        InstallMethod::Unknown => "",
-    };
-
-    if matches!(method, InstallMethod::Unknown) {
-        eprintln!(
-            "{} Could not detect installation method.",
-            color::error_indicator()
-        );
-        eprintln!("  To update manually, run one of:");
-        eprintln!("    npm install -g agent-browser@latest       # npm");
-        eprintln!("    pnpm add -g agent-browser@latest          # pnpm");
-        eprintln!("    yarn global add agent-browser@latest       # yarn");
-        eprintln!("    bun install -g agent-browser@latest        # bun");
-        eprintln!("    brew upgrade agent-browser                 # Homebrew");
-        eprintln!("    cargo install agent-browser --force        # Cargo");
-        exit(1);
-    }
-
-    println!("Detected installation via {}.", method_name);
-
-    if !latest.is_empty() {
-        println!(
-            "{}",
-            color::cyan(&format!(
-                "Upgrading agent-browser... v{} → v{}",
-                current, latest
-            ))
-        );
-    } else {
-        println!(
-            "{}",
-            color::cyan(&format!("Upgrading agent-browser (v{})...", current))
-        );
-    }
-
-    let success = run_upgrade_command(&method);
-
-    if success {
-        if !latest.is_empty() {
+    match upgrade_logic(current, &latest, method) {
+        UpgradeAction::AlreadyUpToDate => {
             println!(
-                "{} Done! v{} → v{}",
+                "{} agent-browser is already at the latest version (v{})",
                 color::success_indicator(),
-                current,
-                latest
+                current
             );
-        } else {
-            println!("{} Done!", color::success_indicator());
         }
-    } else {
-        eprintln!("{} Upgrade failed.", color::error_indicator());
-        exit(1);
+        UpgradeAction::RunCommand(method) => {
+            println!("Detected installation via {}.", method_name(method));
+
+            if !latest.is_empty() {
+                println!(
+                    "{}",
+                    color::cyan(&format!(
+                        "Upgrading agent-browser... v{} → v{}",
+                        current, latest
+                    ))
+                );
+            } else {
+                println!(
+                    "{}",
+                    color::cyan(&format!("Upgrading agent-browser (v{})...", current))
+                );
+            }
+
+            let success = run_upgrade_command(&method);
+
+            if success {
+                if !latest.is_empty() {
+                    println!(
+                        "{} Done! v{} → v{}",
+                        color::success_indicator(),
+                        current,
+                        latest
+                    );
+                } else {
+                    println!("{} Done!", color::success_indicator());
+                }
+            } else {
+                eprintln!("{} Upgrade failed.", color::error_indicator());
+                exit(1);
+            }
+        }
+        UpgradeAction::WarnUnknownMethod => {
+            eprintln!(
+                "{} Could not detect installation method.",
+                color::error_indicator()
+            );
+            eprintln!("  To update manually, run one of:");
+            eprintln!("    npm install -g agent-browser@latest       # npm");
+            eprintln!("    pnpm add -g agent-browser@latest          # pnpm");
+            eprintln!("    yarn global add agent-browser@latest       # yarn");
+            eprintln!("    bun install -g agent-browser@latest        # bun");
+            eprintln!("    brew upgrade agent-browser                 # Homebrew");
+            eprintln!("    cargo install agent-browser --force        # Cargo");
+            exit(1);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_upgrade_logic_already_up_to_date() {
+        let action = upgrade_logic("0.1.0", "0.1.0", InstallMethod::Npm);
+        assert_eq!(action, UpgradeAction::AlreadyUpToDate);
+    }
+
+    #[test]
+    fn test_upgrade_logic_run_command() {
+        let action = upgrade_logic("0.1.0", "0.2.0", InstallMethod::Pnpm);
+        assert_eq!(action, UpgradeAction::RunCommand(InstallMethod::Pnpm));
+    }
+
+    #[test]
+    fn test_upgrade_logic_unknown_method() {
+        let action = upgrade_logic("0.1.0", "0.2.0", InstallMethod::Unknown);
+        assert_eq!(action, UpgradeAction::WarnUnknownMethod);
+    }
+
+    #[test]
+    fn test_upgrade_logic_empty_latest() {
+        // If latest version fetch failed, we should still try to upgrade if method is known
+        let action = upgrade_logic("0.1.0", "", InstallMethod::Homebrew);
+        assert_eq!(action, UpgradeAction::RunCommand(InstallMethod::Homebrew));
+    }
+
+    #[test]
+    fn test_method_name() {
+        assert_eq!(method_name(InstallMethod::Npm), "npm");
+        assert_eq!(method_name(InstallMethod::Pnpm), "pnpm");
+        assert_eq!(method_name(InstallMethod::Yarn), "yarn");
+        assert_eq!(method_name(InstallMethod::Bun), "bun");
+        assert_eq!(method_name(InstallMethod::Homebrew), "Homebrew");
+        assert_eq!(method_name(InstallMethod::Cargo), "Cargo");
+        assert_eq!(method_name(InstallMethod::Unknown), "");
     }
 }
