@@ -12,7 +12,7 @@ use super::cdp::types::{
     AttachToTargetParams, AttachToTargetResult, CloseTargetParams, CreateTargetParams,
     CreateTargetResult, EvaluateParams,
 };
-use super::cookies::{self, Cookie};
+use super::cookies::Cookie;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -252,7 +252,7 @@ pub async fn save_state(
     session_id_str: &str,
     visited_origins: &HashSet<String>,
 ) -> Result<String, String> {
-    let cookies = cookies::get_all_cookies(client, session_id).await?;
+    let cookies = super::cookies::get_all_cookies(client, session_id).await?;
 
     let origin_js = r#"(() => {
         const result = { origin: location.origin, localStorage: [], sessionStorage: [] };
@@ -373,7 +373,7 @@ pub async fn load_state(client: &CdpClient, session_id: &str, path: &str) -> Res
             .iter()
             .map(|c| serde_json::to_value(c).unwrap_or(Value::Null))
             .collect();
-        cookies::set_cookies(client, session_id, cookie_values, None).await?;
+        super::cookies::set_cookies(client, session_id, cookie_values, None).await?;
     }
 
     // Load storage per origin
