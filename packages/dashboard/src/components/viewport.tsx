@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAtomValue, useSetAtom } from "jotai/react";
-import { ArrowLeft, ArrowRight, Camera, Circle, FileCode, Maximize, Moon, RotateCw, Smartphone, Square, Sun, Wifi, WifiOff } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Circle, FileCode, Maximize, Moon, Plus, RotateCw, Smartphone, Square, Sun, Wifi, WifiOff, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { execCommand, sessionArgs } from "@/lib/exec";
 import { Badge } from "@/components/ui/badge";
@@ -39,8 +39,9 @@ import {
   streamEngineAtom,
   activeUrlAtom,
   sendInputAtom,
+  streamTabsAtom,
 } from "@/store/stream";
-import { activeSessionNameAtom, activePortAtom } from "@/store/sessions";
+import { activeSessionNameAtom, activePortAtom, switchTabAtom, closeTabAtom, addTabAtom } from "@/store/sessions";
 
 const SCREENCAST_ENGINES = new Set(["chrome"]);
 
@@ -129,9 +130,13 @@ export function Viewport() {
   const recording = useAtomValue(recordingAtom);
   const engine = useAtomValue(streamEngineAtom);
   const url = useAtomValue(activeUrlAtom);
+  const tabs = useAtomValue(streamTabsAtom);
   const sessionName = useAtomValue(activeSessionNameAtom);
   const streamPort = useAtomValue(activePortAtom);
   const sendInput = useSetAtom(sendInputAtom);
+  const dispatchSwitchTab = useSetAtom(switchTabAtom);
+  const dispatchCloseTab = useSetAtom(closeTabAtom);
+  const dispatchAddTab = useSetAtom(addTabAtom);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -400,6 +405,49 @@ export function Viewport() {
     <div ref={containerRef} className="flex h-full flex-col">
       {browserConnected && (
         <>
+          {tabs.length > 0 && (
+            <div className="flex shrink-0 items-end gap-1 overflow-x-auto bg-muted/30 px-2 pt-1.5 no-scrollbar">
+              {tabs.map((tab) => (
+                <div
+                  key={tab.index}
+                  className={cn(
+                    "group relative flex h-7 min-w-0 max-w-[160px] flex-1 cursor-pointer items-center gap-2 rounded-t-md px-2.5 text-[11px] transition-colors",
+                    tab.active
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                  )}
+                  onClick={() => !tab.active && dispatchSwitchTab({ port: streamPort, tabIndex: tab.index })}
+                >
+                  <span className="min-w-0 flex-1 truncate font-medium">
+                    {tab.title || tab.url || `Tab ${tab.index}`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      dispatchCloseTab({ port: streamPort, tabIndex: tab.index });
+                    }}
+                    className={cn(
+                      "shrink-0 rounded-sm p-0.5 opacity-0 transition-opacity hover:bg-muted group-hover:opacity-100",
+                      tab.active && "opacity-100",
+                    )}
+                  >
+                    <X className="size-2.5" />
+                  </button>
+                  {tab.active && (
+                    <div className="absolute right-0 bottom-[-1.5px] left-0 h-[1.5px] bg-background" />
+                  )}
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => dispatchAddTab(streamPort)}
+                className="mb-1 flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <Plus className="size-3.5" />
+              </button>
+            </div>
+          )}
           <div className="flex shrink-0 items-center gap-1.5 px-2 py-1.5">
             <TooltipProvider delayDuration={300}>
               <Tooltip>

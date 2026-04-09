@@ -14,6 +14,7 @@ import { StoragePanel } from "@/components/storage-panel";
 import { ExtensionsPanel } from "@/components/extensions-panel";
 import { NetworkPanel } from "@/components/network-panel";
 import { SessionTree } from "@/components/session-tree";
+import { AgentPanel } from "@/components/agent-panel";
 import {
   ResizablePanelGroup,
   ResizablePanel,
@@ -32,9 +33,10 @@ export default function DashboardPage() {
   const activeExtensions = useAtomValue(activeExtensionsAtom);
 
   const sidePanel = (
-    <Tabs defaultValue="activity" className="flex h-full flex-col">
+    <Tabs defaultValue="agent" className="flex h-full flex-col">
       <div className="shrink-0 px-2 pt-1">
         <TabsList variant="line" className="h-7 w-full">
+          <TabsTrigger value="agent" className="text-[11px]">Agent</TabsTrigger>
           <TabsTrigger value="activity" className="text-[11px]">Activity</TabsTrigger>
           <TabsTrigger value="console" className="text-[11px]">
             Console
@@ -52,6 +54,9 @@ export default function DashboardPage() {
           </TabsTrigger>
         </TabsList>
       </div>
+      <TabsContent value="agent" className="min-h-0 flex-1 overflow-hidden">
+        <AgentPanel />
+      </TabsContent>
       <TabsContent value="activity" className="min-h-0 flex-1 overflow-hidden">
         <ActivityFeed />
       </TabsContent>
@@ -95,21 +100,25 @@ export default function DashboardPage() {
 
   return (
     <div className="flex h-screen flex-col bg-background">
-      <Tabs defaultValue="viewport" className="min-h-0 flex-1">
+      <Tabs defaultValue="viewport" className="min-h-0 flex-1 flex flex-col">
         <div className="shrink-0 px-2 pt-2">
           <TabsList className="w-full">
             <TabsTrigger value="sessions">Sessions</TabsTrigger>
             <TabsTrigger value="viewport">Viewport</TabsTrigger>
+            <TabsTrigger value="agent">Agent</TabsTrigger>
             <TabsTrigger value="activity">Activity</TabsTrigger>
           </TabsList>
         </div>
-        <TabsContent value="sessions" className="min-h-0 overflow-hidden">
+        <TabsContent value="sessions" className="min-h-0 overflow-hidden flex-1">
           <SessionTree />
         </TabsContent>
-        <TabsContent value="viewport" className="min-h-0 overflow-hidden">
+        <TabsContent value="viewport" className="min-h-0 overflow-hidden flex-1">
           <Viewport />
         </TabsContent>
-        <TabsContent value="activity" className="min-h-0 overflow-hidden">
+        <TabsContent value="agent" className="min-h-0 overflow-hidden flex-1">
+          <AgentPanel />
+        </TabsContent>
+        <TabsContent value="activity" className="min-h-0 overflow-hidden flex-1">
           {sidePanel}
         </TabsContent>
       </Tabs>
