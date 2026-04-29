@@ -1,5 +1,6 @@
-import { codeToHtml } from "shiki";
+import { codeToTokens } from "shiki";
 import { CopyButton } from "./copy-button";
+import type { CSSProperties } from "react";
 
 const vercelDarkTheme = {
   name: "vercel-dark",
@@ -139,16 +140,20 @@ const vercelLightTheme = {
 
 const PLACEHOLDER_PREFIX = "\u200B\u200B";
 const PLACEHOLDER_SUFFIX = "\u200B\u200B";
+const RESTORE_REGEXP = new RegExp(
+  `${PLACEHOLDER_PREFIX}([\\w|]+)${PLACEHOLDER_SUFFIX}`,
+  "g",
+);
 
 function shieldPlaceholders(code: string): string {
-  return code.replace(/<([\w|]+)>/g, `${PLACEHOLDER_PREFIX}$1${PLACEHOLDER_SUFFIX}`);
+  return code.replace(
+    /<([\w|]+)>/g,
+    `${PLACEHOLDER_PREFIX}$1${PLACEHOLDER_SUFFIX}`,
+  );
 }
 
-function restorePlaceholders(html: string): string {
-  return html.replace(
-    new RegExp(`${PLACEHOLDER_PREFIX}([\\w|]+)${PLACEHOLDER_SUFFIX}`, "g"),
-    "&lt;$1&gt;",
-  );
+function restorePlaceholders(content: string): string {
+  return content.replace(RESTORE_REGEXP, "<$1>");
 }
 
 interface CodeBlockProps {
@@ -159,7 +164,7 @@ interface CodeBlockProps {
 export async function CodeBlock({ code, lang = "bash" }: CodeBlockProps) {
   const trimmedCode = code.trim();
   const shielded = shieldPlaceholders(trimmedCode);
-  let html = await codeToHtml(shielded, {
+  const tokens = await codeToTokens(shielded, {
     lang,
     themes: {
       light: vercelLightTheme,
@@ -167,12 +172,57 @@ export async function CodeBlock({ code, lang = "bash" }: CodeBlockProps) {
     },
     defaultColor: false,
   });
-  html = restorePlaceholders(html);
 
   return (
     <div className="code-block relative group">
       <CopyButton code={trimmedCode} />
-      <div dangerouslySetInnerHTML={{ __html: html }} />
+      <pre
+        className="shiki"
+        style={
+          {
+            "--shiki-light-bg": "transparent",
+            "--shiki-dark-bg": "transparent",
+          } as CSSProperties
+        }
+      >
+        <code>
+          {tokens.map((line, i) => (
+            <span key={i} className="line">
+              {line.map((token, j) => {
+                const style: Record<string, string | undefined> = {};
+                if (token.variants) {
+                  for (const [theme, value] of Object.entries(token.variants)) {
+                    if (value.color) style[`--shiki-${theme}`] = value.color;
+                    if (value.fontStyle) {
+                      if (value.fontStyle & 1) style.fontStyle = "italic";
+                      if (value.fontStyle & 2) style.fontWeight = "bold";
+                      if (value.fontStyle & 4) style.textDecoration = "underline";
+                    }
+                  }
+                } else {
+                  style["--shiki-light"] =
+                    typeof token.color === "string"
+                      ? token.color
+                      : (token.color as any)?.light;
+                  style["--shiki-dark"] = (token.color as any)?.dark;
+                  if (token.fontStyle) {
+                    if (token.fontStyle & 1) style.fontStyle = "italic";
+                    if (token.fontStyle & 2) style.fontWeight = "bold";
+                    if (token.fontStyle & 4) style.textDecoration = "underline";
+                  }
+                }
+
+                return (
+                  <span key={j} style={style as CSSProperties}>
+                    {restorePlaceholders(token.content)}
+                  </span>
+                );
+              })}
+              {"\n"}
+            </span>
+          ))}
+        </code>
+      </pre>
     </div>
   );
 }
