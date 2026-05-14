@@ -6,7 +6,6 @@ import { useAtomCallback } from "jotai/utils";
 import type { SessionInfo } from "@/types";
 import { type ExecResult, execCommand, killSession, sessionArgs } from "@/lib/exec";
 import { tabCacheAtom, engineCacheAtom } from "@/store/tabs";
-import { streamTabsAtom, streamEngineAtom } from "@/store/stream";
 
 function getPort(): number {
   if (typeof window === "undefined") return 9223;
