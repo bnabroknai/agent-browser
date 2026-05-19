@@ -5,6 +5,7 @@ import { useAtomValue } from "jotai/react";
 import { activeSessionNameAtom } from "@/store/sessions";
 import { execCommand, sessionArgs } from "@/lib/exec";
 import { cn } from "@/lib/utils";
+import { truncate } from "@/lib/strings";
 import { Separator } from "@/components/ui/separator";
 import { Loader2, RefreshCw } from "lucide-react";
 
@@ -31,10 +32,6 @@ const TABS: { key: StorageTab; label: string }[] = [
   { key: "localStorage", label: "Local" },
   { key: "sessionStorage", label: "Session" },
 ];
-
-function truncate(s: string, max: number): string {
-  return s.length > max ? s.slice(0, max) + "..." : s;
-}
 
 function formatExpiry(expires: number | undefined): string {
   if (expires == null || expires <= 0) return "Session";
