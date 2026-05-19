@@ -26,7 +26,7 @@ Create a sandbox snapshot by running the helper script once:
 
 ```bash
 npx tsx scripts/create-snapshot.ts
-# Output: AGENT_BROWSER_SNAPSHOT_ID=snap_xxxxxxxxxxxx
+# Output: AGENT_BROWSER_SNAPSHOT_ID=snap_example_id
 ```
 
 Add the ID to your Vercel project environment variables or `.env.local`. Recommended for production.

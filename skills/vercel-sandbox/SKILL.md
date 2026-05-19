@@ -207,7 +207,7 @@ async function createSnapshot(): Promise<string> {
 Run this once, then set the environment variable:
 
 ```bash
-AGENT_BROWSER_SNAPSHOT_ID=snap_xxxxxxxxxxxx
+AGENT_BROWSER_SNAPSHOT_ID=snap_example_id
 ```
 
 A helper script is available in the demo app:

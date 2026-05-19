@@ -8314,7 +8314,7 @@ mod tests {
         {
             let mut oh = state.origin_headers.write().await;
             let mut headers = HashMap::new();
-            headers.insert("Authorization".to_string(), "Bearer xxx".to_string());
+            headers.insert("Authorization".to_string(), "Bearer <token>".to_string());
             oh.insert("http://example.com".to_string(), headers);
         }
         let patterns = build_fetch_patterns(&state).await;
